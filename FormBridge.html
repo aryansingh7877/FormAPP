@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FormBridge</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f; --surface: #13131a; --surface2: #1c1c28; --border: #2a2a3d;
+    --accent: #7c6af7; --accent2: #f06292; --text: #e8e8f0;
+    --text-muted: #6b6b8a; --text-dim: #3a3a55; --success: #4caf88; --error: #f06292;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; }
+  body::before { content:''; position:fixed; inset:0; background:radial-gradient(ellipse 60% 40% at 20% 20%,rgba(124,106,247,.08) 0%,transparent 60%),radial-gradient(ellipse 50% 50% at 80% 80%,rgba(240,98,146,.06) 0%,transparent 60%); pointer-events:none; z-index:0; }
+  .wrap { position:relative; z-index:1; max-width:720px; margin:0 auto; padding:60px 24px 80px; }
+  .header { text-align:center; margin-bottom:48px; animation:fadeUp .6s ease both; }
+  .eyebrow { font-family:'Syne',sans-serif; font-size:11px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; color:var(--accent); margin-bottom:12px; }
+  h1 { font-family:'Syne',sans-serif; font-size:clamp(30px,5vw,48px); font-weight:800; line-height:1.1; background:linear-gradient(135deg,#e8e8f0 30%,#7c6af7 70%,#f06292 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; margin-bottom:14px; }
+  .header p { color:var(--text-muted); font-size:15px; line-height:1.6; max-width:480px; margin:0 auto; }
+  .url-card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:28px; margin-bottom:28px; animation:fadeUp .6s ease .1s both; }
+  .url-card label { display:block; font-family:'Syne',sans-serif; font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--text-muted); margin-bottom:12px; }
+  .row { display:flex; gap:10px; }
+  .url-input { flex:1; background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:13px 16px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:14px; outline:none; transition:border-color .2s,box-shadow .2s; min-width:0; }
+  .url-input::placeholder { color:var(--text-dim); }
+  .url-input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(124,106,247,.15); }
+  .btn { background:var(--accent); color:#fff; border:none; border-radius:10px; padding:13px 22px; font-family:'Syne',sans-serif; font-size:13px; font-weight:700; cursor:pointer; transition:transform .15s,box-shadow .15s; white-space:nowrap; }
+  .btn:hover { background:#8f80ff; transform:translateY(-1px); box-shadow:0 6px 24px rgba(124,106,247,.3); }
+  .btn:disabled { opacity:.5; cursor:not-allowed; transform:none; }
+  .status { padding:12px 16px; border-radius:10px; font-size:13px; margin-top:14px; display:none; line-height:1.6; }
+  .status.error { background:rgba(240,98,146,.1); border:1px solid rgba(240,98,146,.25); color:var(--error); display:block; }
+  .status.info { background:rgba(124,106,247,.1); border:1px solid rgba(124,106,247,.25); color:var(--accent); display:block; }
+  .loader { display:flex; align-items:center; gap:10px; color:var(--text-muted); font-size:14px; padding:24px 0; }
+  .spinner { width:20px; height:20px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin .7s linear infinite; flex-shrink:0; }
+  .form-title { font-family:'Syne',sans-serif; font-size:24px; font-weight:800; color:var(--text); margin-bottom:6px; }
+  .form-desc { color:var(--text-muted); font-size:14px; line-height:1.6; white-space:pre-line; margin-bottom:4px; }
+  .progress-bar { height:3px; background:var(--border); border-radius:99px; margin:18px 0 28px; overflow:hidden; }
+  .progress-fill { height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:99px; transition:width .4s ease; width:0%; }
+  .info-box { background:rgba(124,106,247,.07); border:1px solid rgba(124,106,247,.2); border-radius:10px; padding:12px 16px; font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:20px; }
+  .info-box strong { color:var(--accent); }
+  .qcard { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:24px 26px; margin-bottom:14px; position:relative; overflow:hidden; transition:border-color .2s,box-shadow .2s; }
+  .qcard::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--accent); opacity:0; transition:opacity .2s; }
+  .qcard:focus-within { border-color:rgba(124,106,247,.4); box-shadow:0 4px 20px rgba(124,106,247,.08); }
+  .qcard:focus-within::before { opacity:1; }
+  .qnum { font-family:'Syne',sans-serif; font-size:10px; font-weight:700; letter-spacing:.15em; text-transform:uppercase; color:var(--accent); margin-bottom:7px; }
+  .qtitle { font-size:15px; font-weight:500; color:var(--text); line-height:1.5; margin-bottom:16px; }
+  .req { color:var(--accent2); margin-left:3px; }
+  .qdesc { font-size:13px; color:var(--text-muted); margin:-8px 0 14px; line-height:1.5; }
+  input.fi, textarea.fi, select.fi { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:9px; padding:11px 14px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:14px; outline:none; transition:border-color .2s,box-shadow .2s; }
+  input.fi:focus, textarea.fi:focus, select.fi:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(124,106,247,.12); }
+  textarea.fi { resize:vertical; min-height:88px; line-height:1.6; }
+  select.fi option { background:#1c1c28; }
+  .opts { display:flex; flex-direction:column; gap:9px; }
+  .opt { display:flex; align-items:center; gap:11px; padding:11px 14px; background:var(--surface2); border:1px solid var(--border); border-radius:9px; cursor:pointer; transition:border-color .2s,background .2s; user-select:none; }
+  .opt:hover { border-color:rgba(124,106,247,.4); background:rgba(124,106,247,.05); }
+  .opt.sel { border-color:var(--accent); background:rgba(124,106,247,.08); }
+  .opt input[type=radio], .opt input[type=checkbox] { appearance:none; width:17px; height:17px; border:2px solid var(--border); border-radius:50%; flex-shrink:0; cursor:pointer; position:relative; transition:border-color .2s,background .2s; }
+  .opt input[type=checkbox] { border-radius:5px; }
+  .opt input:checked { background:var(--accent); border-color:var(--accent); }
+  .opt input[type=radio]:checked::after { content:''; position:absolute; width:5px; height:5px; background:#fff; border-radius:50%; top:50%; left:50%; transform:translate(-50%,-50%); }
+  .opt input[type=checkbox]:checked::after { content:'✓'; position:absolute; font-size:10px; color:#fff; font-weight:700; top:50%; left:50%; transform:translate(-50%,-50%); }
+  .opt-label { font-size:14px; color:var(--text); }
+  .sub-row { margin-top:24px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .btn-sub { background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border:none; border-radius:12px; padding:15px 34px; font-family:'Syne',sans-serif; font-size:14px; font-weight:700; cursor:pointer; transition:transform .15s,box-shadow .15s; }
+  .btn-sub:hover { transform:translateY(-2px); box-shadow:0 8px 28px rgba(124,106,247,.4); }
+  .btn-sub:disabled { opacity:.5; cursor:not-allowed; transform:none; }
+  .sub-note { font-size:12px; color:var(--text-muted); }
+  .ok-card { background:var(--surface); border:1px solid rgba(76,175,136,.3); border-radius:20px; padding:48px 28px; text-align:center; animation:fadeUp .5s ease both; }
+  .ok-icon { width:60px; height:60px; background:rgba(76,175,136,.15); border-radius:50%; display:flex; align-items:center; justify-content:center; margin:0 auto 18px; font-size:26px; }
+  .ok-title { font-family:'Syne',sans-serif; font-size:22px; font-weight:800; color:var(--success); margin-bottom:8px; }
+  .ok-desc { color:var(--text-muted); font-size:14px; line-height:1.6; margin-bottom:22px; }
+  .btn-reset { background:var(--surface2); border:1px solid var(--border); color:var(--text); border-radius:10px; padding:11px 22px; font-family:'Syne',sans-serif; font-size:13px; font-weight:700; cursor:pointer; }
+  .btn-reset:hover { border-color:var(--accent); }
+  .hint { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:22px 24px; margin-top:20px; animation:fadeUp .6s ease .2s both; }
+  .hint h3 { font-family:'Syne',sans-serif; font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--text-muted); margin-bottom:16px; }
+  .step { display:flex; gap:14px; margin-bottom:14px; }
+  .step:last-child { margin-bottom:0; }
+  .sn { width:24px; height:24px; background:rgba(124,106,247,.15); border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:'Syne',sans-serif; font-size:11px; font-weight:700; color:var(--accent); flex-shrink:0; }
+  .st { font-size:13px; color:var(--text-muted); line-height:1.6; }
+  .st strong { color:var(--text); }
+  .st code { background:rgba(255,255,255,.07); padding:1px 6px; border-radius:4px; font-size:12px; color:var(--text); }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  @media(max-width:480px) { .row{flex-direction:column} .qcard{padding:18px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="eyebrow">FormBridge</div>
+    <h1>Answer forms,<br>your way.</h1>
+    <p>Paste a Google Form link — questions render here, answers submit straight to the linked Sheet.</p>
+  </div>
+
+  <div class="url-card">
+    <label>Google Form URL</label>
+    <div class="row">
+      <input class="url-input" id="formUrl" type="url" placeholder="https://docs.google.com/forms/d/.../viewform" onkeydown="if(event.key==='Enter')loadForm()">
+      <button class="btn" id="loadBtn" onclick="loadForm()">Load Form</button>
+    </div>
+    <div class="status" id="statusBar"></div>
+  </div>
+
+  <div id="formArea" style="display:none"></div>
+
+  <div class="hint" id="hint">
+    <h3>How to use</h3>
+    <div class="step"><div class="sn">1</div><div class="st"><strong>Open this file</strong> directly in your browser — address bar should start with <code>file://</code> or <code>localhost</code>.</div></div>
+    <div class="step"><div class="sn">2</div><div class="st"><strong>Paste</strong> your Google Form's public URL and click Load Form.</div></div>
+    <div class="step"><div class="sn">3</div><div class="st"><strong>Answer and Submit</strong> — response goes straight to the form's Google Sheet.</div></div>
+  </div>
+</div>
+
+<script>
+var gForm = null;
+var gAction = '';
+
+var PROXIES = [
+  function(u){ return 'https://corsproxy.io/?' + encodeURIComponent(u); },
+  function(u){ return 'https://api.allorigins.win/get?url=' + encodeURIComponent(u); },
+  function(u){ return 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u); }
+];
+
+function timedFetch(url, ms) {
+  return Promise.race([
+    fetch(url),
+    new Promise(function(_,rej){ setTimeout(function(){ rej(new Error('timeout')); }, ms); })
+  ]);
+}
+
+function setStatus(msg, type) {
+  var el = document.getElementById('statusBar');
+  el.innerHTML = msg;
+  el.className = 'status ' + (type || 'info');
+}
+function clearStatus() {
+  var el = document.getElementById('statusBar');
+  el.className = 'status'; el.innerHTML = '';
+}
+function showArea(html) {
+  var a = document.getElementById('formArea');
+  a.innerHTML = html; a.style.display = 'block';
+}
+function hideArea() {
+  var a = document.getElementById('formArea');
+  a.style.display = 'none'; a.innerHTML = '';
+}
+function setLoader(msg) {
+  var el = document.getElementById('loaderMsg');
+  if (el) el.textContent = msg;
+}
+
+function fetchForm(url) {
+  var errors = [];
+  var i = 0;
+
+  function tryNext() {
+    if (i >= PROXIES.length) {
+      return Promise.reject(new Error(errors.join(' | ')));
+    }
+    var proxyUrl = PROXIES[i](url);
+    setLoader('Trying proxy ' + (i+1) + ' of ' + PROXIES.length + '…');
+    i++;
+    return timedFetch(proxyUrl, 12000)
+      .then(function(resp) {
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.text();
+      })
+      .then(function(text) {
+        var content = text;
+        if (proxyUrl.indexOf('allorigins') !== -1) {
+          try { content = JSON.parse(text).contents || text; } catch(e) {}
+        }
+        if (content.indexOf('FB_PUBLIC_LOAD_DATA_') !== -1) return content;
+        throw new Error('no form data');
+      })
+      .catch(function(e) {
+        errors.push('P' + i + ': ' + e.message);
+        return tryNext();
+      });
+  }
+
+  return tryNext();
+}
+
+// Extract the full JSON by finding the matching closing bracket
+function extractJSON(html) {
+  var idx = html.indexOf('FB_PUBLIC_LOAD_DATA_');
+  if (idx === -1) return null;
+  var start = html.indexOf('[', idx);
+  if (start === -1) return null;
+
+  var depth = 0;
+  var inStr = false;
+  var escape = false;
+
+  for (var i = start; i < html.length; i++) {
+    var ch = html[i];
+    if (escape) { escape = false; continue; }
+    if (ch === '\\' && inStr) { escape = true; continue; }
+    if (ch === '"') { inStr = !inStr; continue; }
+    if (inStr) continue;
+    if (ch === '[' || ch === '{') depth++;
+    else if (ch === ']' || ch === '}') {
+      depth--;
+      if (depth === 0) {
+        return html.substring(start, i + 1);
+      }
+    }
+  }
+  return null;
+}
+
+function parseForm(html) {
+  var jsonStr = extractJSON(html);
+  if (!jsonStr) { console.error('Could not extract JSON'); return null; }
+
+  var raw;
+  try { raw = JSON.parse(jsonStr); }
+  catch(e) { console.error('JSON parse error:', e.message); return null; }
+
+  var titleMatch = html.match(/<title>([^<]+)<\/title>/);
+  var title = titleMatch ? titleMatch[1].replace(' - Google Forms','').trim() : 'Form';
+
+  // data[1][0] = description string
+  // data[1][1] = array of question items
+  var desc = (raw[1] && typeof raw[1][0] === 'string') ? raw[1][0] : '';
+  var items = (raw[1] && Array.isArray(raw[1][1])) ? raw[1][1] : [];
+
+  var questions = [];
+  items.forEach(function(item) {
+    if (!Array.isArray(item)) return;
+
+    var qTitle = item[1];
+    if (!qTitle || typeof qTitle !== 'string') return;
+
+    var qDesc  = (typeof item[2] === 'string') ? item[2] : '';
+    var qType  = (typeof item[3] === 'number') ? item[3] : 0;
+
+    // item[4] = field definitions array
+    var fields = Array.isArray(item[4]) ? item[4] : [];
+    if (!fields.length) return;
+
+    var fieldDef = fields[0];
+    if (!Array.isArray(fieldDef)) return;
+
+    var fieldId  = fieldDef[0];
+    if (!fieldId) return;
+
+    var required = fieldDef[2] === 1;
+
+    // choices: fieldDef[1] is array of [choiceLabel, ...]
+    var choicesRaw = Array.isArray(fieldDef[1]) ? fieldDef[1] : [];
+    var choices = choicesRaw
+      .filter(function(c){ return Array.isArray(c) && typeof c[0] === 'string'; })
+      .map(function(c){ return c[0]; });
+
+    questions.push({
+      index: questions.length + 1,
+      title: qTitle, desc: qDesc,
+      fieldId: fieldId, type: qType,
+      choices: choices, required: required
+    });
+  });
+
+  return { title: title, desc: desc, questions: questions };
+}
+
+function buildAction(url) {
+  var u = url.trim().split('?')[0]
+    .replace(/\/viewform$/, '').replace(/\/edit$/, '').replace(/\/$/, '');
+  return u + '/formResponse';
+}
+
+function loadForm() {
+  var raw = document.getElementById('formUrl').value.trim();
+  if (!raw) { setStatus('Please enter a Google Form URL.', 'error'); return; }
+  if (raw.indexOf('docs.google.com/forms') === -1) {
+    setStatus("That doesn't look like a Google Forms URL.", 'error'); return;
+  }
+
+  clearStatus();
+  document.getElementById('loadBtn').disabled = true;
+  document.getElementById('hint').style.display = 'none';
+  hideArea();
+  showArea('<div class="loader"><div class="spinner"></div><span id="loaderMsg">Connecting…</span></div>');
+
+  var viewUrl = raw.split('?')[0]
+    .replace(/\/formResponse$/, '').replace(/\/edit$/, '').replace(/\/viewform$/, '') + '/viewform';
+  gAction = buildAction(raw);
+
+  fetchForm(viewUrl)
+    .then(function(html) {
+      var parsed = parseForm(html);
+      if (!parsed || !parsed.questions.length) {
+        hideArea();
+        setStatus('Connected but found 0 questions. Make sure the form is not restricted to your organisation.', 'error');
+        document.getElementById('hint').style.display = 'block';
+      } else {
+        gForm = parsed;
+        clearStatus();
+        renderForm();
+      }
+    })
+    .catch(function(e) {
+      hideArea();
+      setStatus('Could not fetch the form. Make sure this file is open directly in your browser.', 'error');
+      document.getElementById('hint').style.display = 'block';
+      console.error(e);
+    })
+    .finally(function() {
+      document.getElementById('loadBtn').disabled = false;
+    });
+}
+
+function renderForm() {
+  var f = gForm;
+  var html = '<div style="margin-bottom:28px">'
+    + '<div class="form-title">' + esc(f.title) + '</div>'
+    + (f.desc ? '<div class="form-desc">' + esc(f.desc) + '</div>' : '')
+    + '<div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>'
+    + '</div>'
+    + '<div class="info-box"><strong>✓ Connected</strong> — Answers submit directly to the original Google Form and appear in the linked Sheet.</div>';
+
+  f.questions.forEach(function(q, i) { html += renderQ(q, i); });
+
+  html += '<div class="sub-row">'
+    + '<button class="btn-sub" onclick="submitForm()">Submit Response →</button>'
+    + '<span class="sub-note">Goes straight to the form\'s spreadsheet</span>'
+    + '</div>'
+    + '<div class="status" id="submitStatus" style="margin-top:14px"></div>';
+
+  showArea(html);
+  updateProgress();
+
+  document.querySelectorAll('input.fi, textarea.fi, select.fi').forEach(function(el) {
+    el.addEventListener('input', updateProgress);
+  });
+  document.querySelectorAll('input[type=radio], input[type=checkbox]').forEach(function(el) {
+    el.addEventListener('change', function() {
+      if (el.type === 'radio') {
+        var list = el.closest('.opts');
+        if (list) list.querySelectorAll('.opt').forEach(function(o){ o.classList.remove('sel'); });
+      }
+      var opt = el.closest('.opt');
+      if (opt) opt.classList.toggle('sel', el.checked);
+      updateProgress();
+    });
+  });
+}
+
+function renderQ(q, idx) {
+  var fid = q.fieldId;
+  var inp = '';
+
+  if (q.type === 0) {
+    inp = '<input class="fi" type="text" data-entry="' + fid + '" placeholder="Your answer" autocomplete="off">';
+  } else if (q.type === 1) {
+    inp = '<textarea class="fi" data-entry="' + fid + '" placeholder="Your answer"></textarea>';
+  } else if (q.type === 2) {
+    if (q.choices.length) {
+      inp = '<div class="opts">' + q.choices.map(function(c) {
+        return '<label class="opt"><input type="radio" name="e_' + fid + '" value="' + esc(c) + '" data-entry="' + fid + '"><span class="opt-label">' + esc(c) + '</span></label>';
+      }).join('') + '</div>';
+    } else {
+      inp = '<input class="fi" type="text" data-entry="' + fid + '" placeholder="Your answer" autocomplete="off">';
+    }
+  } else if (q.type === 3) {
+    if (q.choices.length) {
+      inp = '<select class="fi" data-entry="' + fid + '"><option value="">— Choose an option —</option>'
+        + q.choices.map(function(c){ return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('')
+        + '</select>';
+    } else {
+      inp = '<input class="fi" type="text" data-entry="' + fid + '" placeholder="Your answer" autocomplete="off">';
+    }
+  } else if (q.type === 4) {
+    if (q.choices.length) {
+      inp = '<div class="opts">' + q.choices.map(function(c) {
+        return '<label class="opt"><input type="checkbox" name="e_' + fid + '" value="' + esc(c) + '" data-entry="' + fid + '"><span class="opt-label">' + esc(c) + '</span></label>';
+      }).join('') + '</div>';
+    } else {
+      inp = '<input class="fi" type="text" data-entry="' + fid + '" placeholder="Your answer" autocomplete="off">';
+    }
+  } else if (q.type === 5) {
+    var mn = parseInt(q.choices[0]) || 1;
+    var mx = parseInt(q.choices[q.choices.length - 1]) || 5;
+    inp = '<div class="opts" style="flex-direction:row;flex-wrap:wrap;gap:8px">';
+    for (var v = mn; v <= mx; v++) {
+      inp += '<label class="opt" style="min-width:48px;justify-content:center;flex:0 0 auto">'
+        + '<input type="radio" name="e_' + fid + '" value="' + v + '" data-entry="' + fid + '">'
+        + '<span class="opt-label" style="font-weight:600">' + v + '</span></label>';
+    }
+    inp += '</div>';
+  } else if (q.type === 9) {
+    inp = '<input class="fi" type="date" data-entry="' + fid + '">';
+  } else if (q.type === 10) {
+    inp = '<input class="fi" type="time" data-entry="' + fid + '">';
+  } else {
+    inp = '<input class="fi" type="text" data-entry="' + fid + '" placeholder="Your answer" autocomplete="off">';
+  }
+
+  return '<div class="qcard" style="animation:fadeUp .4s ease ' + (idx * 0.05) + 's both">'
+    + '<div class="qnum">Question ' + q.index + '</div>'
+    + '<div class="qtitle">' + esc(q.title) + (q.required ? '<span class="req">*</span>' : '') + '</div>'
+    + (q.desc ? '<div class="qdesc">' + esc(q.desc) + '</div>' : '')
+    + inp + '</div>';
+}
+
+function updateProgress() {
+  if (!gForm) return;
+  var done = 0;
+  gForm.questions.forEach(function(q) {
+    if (q.type === 4) {
+      if (document.querySelectorAll('input[data-entry="' + q.fieldId + '"]:checked').length) done++;
+    } else if (q.type === 2 || q.type === 5) {
+      if (document.querySelector('input[data-entry="' + q.fieldId + '"]:checked')) done++;
+    } else {
+      var el = document.querySelector('[data-entry="' + q.fieldId + '"]');
+      if (el && el.value && el.value.trim()) done++;
+    }
+  });
+  var fill = document.getElementById('progressFill');
+  if (fill) fill.style.width = (gForm.questions.length ? (done / gForm.questions.length * 100) : 0) + '%';
+}
+
+function submitForm() {
+  if (!gForm || !gAction) return;
+  var btn = document.querySelector('.btn-sub');
+  btn.disabled = true; btn.textContent = 'Submitting…';
+
+  var params = [];
+  gForm.questions.forEach(function(q) {
+    var fid = q.fieldId;
+    if (q.type === 4) {
+      var cc = document.querySelectorAll('input[data-entry="' + fid + '"]:checked');
+      if (cc.length) { cc.forEach(function(c){ params.push('entry.' + fid + '=' + encodeURIComponent(c.value)); }); }
+      else params.push('entry.' + fid + '=');
+    } else if (q.type === 2 || q.type === 5) {
+      var c = document.querySelector('input[data-entry="' + fid + '"]:checked');
+      params.push('entry.' + fid + '=' + (c ? encodeURIComponent(c.value) : ''));
+    } else if (q.type === 9) {
+      var el = document.querySelector('[data-entry="' + fid + '"]');
+      if (el && el.value) {
+        var parts = el.value.split('-');
+        params.push('entry.' + fid + '_year=' + parts[0]);
+        params.push('entry.' + fid + '_month=' + parts[1]);
+        params.push('entry.' + fid + '_day=' + parts[2]);
+      }
+    } else if (q.type === 10) {
+      var el2 = document.querySelector('[data-entry="' + fid + '"]');
+      if (el2 && el2.value) {
+        var tp = el2.value.split(':');
+        params.push('entry.' + fid + '_hour=' + tp[0]);
+        params.push('entry.' + fid + '_minute=' + tp[1]);
+      }
+    } else {
+      var el3 = document.querySelector('[data-entry="' + fid + '"]');
+      params.push('entry.' + fid + '=' + encodeURIComponent(el3 ? el3.value : ''));
+    }
+  });
+  params.push('submit=Submit');
+
+  fetch(gAction, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params.join('&')
+  }).then(function() {
+    showArea('<div class="ok-card">'
+      + '<div class="ok-icon">✓</div>'
+      + '<div class="ok-title">Response Submitted!</div>'
+      + '<div class="ok-desc">Your answer has been sent to the Google Form.<br>It will appear in the linked Google Sheet shortly.</div>'
+      + '<button class="btn-reset" onclick="resetAll()">← Submit Another Response</button>'
+      + '</div>');
+  }).catch(function() {
+    btn.disabled = false; btn.textContent = 'Submit Response →';
+    var st = document.getElementById('submitStatus');
+    if (st) { st.className = 'status error'; st.textContent = 'Submission failed. Please try again.'; }
+  });
+}
+
+function resetAll() {
+  hideArea(); gForm = null; gAction = '';
+  document.getElementById('formUrl').value = '';
+  clearStatus();
+  document.getElementById('hint').style.display = 'block';
+}
+
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
